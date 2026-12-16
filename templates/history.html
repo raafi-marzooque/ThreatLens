@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investigation History – {{ app_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="{{ url_for('index') }}" class="brand" aria-label="{{ app_name }} Home">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                        <circle cx="12" cy="11" r="3"/>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">{{ app_name }}</span>
+                    <span class="brand-tag">SOC Intelligence</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+                <a href="{{ url_for('index') }}" class="nav-link">Scanner</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('history') }}" class="nav-link active">History</a>
+                <span class="status-pill" title="Stored SQLite Investigations">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    History Archive
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section class="history-section">
+            <div class="container">
+                <div class="panel">
+                    <div class="history-header">
+                        <div>
+                            <h1 class="panel-title">Investigation History</h1>
+                            <p class="panel-subtitle">Browse, search, and filter previously scanned IOC investigations ({{ total }} total).</p>
+                        </div>
+                        <a href="{{ url_for('index') }}" class="secondary-btn">New IOC Scan</a>
+                    </div>
+
+                    {% if db_error %}
+                    <div class="error-banner" role="alert">
+                        {{ db_error }}
+                    </div>
+                    {% endif %}
+
+                    <form method="get" action="{{ url_for('history') }}" class="history-filters">
+                        <div class="filter-field filter-search">
+                            <label for="filter-q" class="filter-label">Search Indicator</label>
+                            <input
+                                type="text"
+                                id="filter-q"
+                                name="q"
+                                class="filter-input"
+                                value="{{ search }}"
+                                maxlength="256"
+                                placeholder="IP, domain, URL, or hash..."
+                            >
+                        </div>
+
+                        <div class="filter-field">
+                            <label for="filter-type" class="filter-label">IOC Type</label>
+                            <select id="filter-type" name="ioc_type" class="filter-select">
+                                <option value="" {% if not selected_ioc_type %}selected{% endif %}>All Types</option>
+                                <option value="ip" {% if selected_ioc_type == 'ip' %}selected{% endif %}>IPv4 Address</option>
+                                <option value="domain" {% if selected_ioc_type == 'domain' %}selected{% endif %}>Domain</option>
+                                <option value="url" {% if selected_ioc_type == 'url' %}selected{% endif %}>URL</option>
+                                <option value="hash" {% if selected_ioc_type == 'hash' %}selected{% endif %}>File Hash</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-field">
+                            <label for="filter-severity" class="filter-label">Severity</label>
+                            <select id="filter-severity" name="severity" class="filter-select">
+                                <option value="" {% if not selected_severity %}selected{% endif %}>All Severities</option>
+                                {% for sev in severities %}
+                                <option value="{{ sev }}" {% if selected_severity == sev %}selected{% endif %}>{{ sev }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="filter-field">
+                            <label for="filter-sort" class="filter-label">Sort Order</label>
+                            <select id="filter-sort" name="sort" class="filter-select">
+                                <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>Newest First</option>
+                                <option value="oldest" {% if selected_sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-actions">
+                            <button type="submit" class="scan-btn filter-submit-btn">Apply</button>
+                            <a href="{{ url_for('history') }}" class="secondary-btn">Reset</a>
+                        </div>
+                    </form>
+
+                    {% if items %}
+                    <div class="table-wrapper">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Indicator</th>
+                                    <th>IOC Type</th>
+                                    <th>Risk Score</th>
+                                    <th>Severity</th>
+                                    <th>Verdict</th>
+                                    <th>Date (UTC)</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td>
+                                        <a href="{{ url_for('investigation_detail', raw_id=item.id) }}" class="id-link">
+                                            #{{ item.id }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <code class="table-indicator">{{ item.indicator }}</code>
+                                    </td>
+                                    <td>{{ item.ioc_type }}</td>
+                                    <td>
+                                        {% if item.severity == 'Unknown' %}
+                                            -- / 100
+                                        {% else %}
+                                            {{ item.risk_score }} / 100
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="severity-badge severity-{{ item.severity|lower }}">
+                                            {{ item.severity }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="verdict-badge verdict-{{ item.overall_verdict|lower }}">
+                                            {{ item.overall_verdict }}
+                                        </span>
+                                    </td>
+                                    <td class="table-date">{{ item.created_at }}</td>
+                                    <td>
+                                        <a href="{{ url_for('investigation_detail', raw_id=item.id) }}" class="detail-link">
+                                            View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if total_pages > 1 %}
+                    <nav class="pagination" aria-label="History Pagination">
+                        {% if page > 1 %}
+                        <a
+                            class="page-btn"
+                            href="{{ url_for('history', q=search, ioc_type=selected_ioc_type, severity=selected_severity, sort=selected_sort, page=page - 1) }}"
+                        >
+                            Previous
+                        </a>
+                        {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">Previous</span>
+                        {% endif %}
+
+                        <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
+
+                        {% if page < total_pages %}
+                        <a
+                            class="page-btn"
+                            href="{{ url_for('history', q=search, ioc_type=selected_ioc_type, severity=selected_severity, sort=selected_sort, page=page + 1) }}"
+                        >
+                            Next
+                        </a>
+                        {% else %}
+                        <span class="page-btn disabled" aria-disabled="true">Next</span>
+                        {% endif %}
+                    </nav>
+                    {% endif %}
+                    {% else %}
+                    <div class="empty-state">
+                        <p class="empty-state-title">No matching investigations found.</p>
+                        <p class="empty-state-text">Run an IOC scan on the main console or adjust your search and filter criteria.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>{{ app_name }} &mdash; {{ app_subtitle }}</span>
+            <span class="footer-note">Phase 6 &bull; SOC Analytics &amp; Dashboard</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

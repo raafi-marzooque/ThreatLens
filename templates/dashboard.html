@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOC Dashboard – {{ app_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="{{ url_for('index') }}" class="brand" aria-label="{{ app_name }} Home">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                        <circle cx="12" cy="11" r="3"/>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">{{ app_name }}</span>
+                    <span class="brand-tag">SOC Intelligence</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+                <a href="{{ url_for('index') }}" class="nav-link">Scanner</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a>
+                <a href="{{ url_for('history') }}" class="nav-link">History</a>
+                <span class="status-pill" title="Live SQLite Analytics">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    SOC Telemetry
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section class="dashboard-section">
+            <div class="container dashboard-stack">
+                <!-- Header & Controls -->
+                <div class="panel dashboard-header-panel">
+                    <div class="history-header dashboard-header-row">
+                        <div>
+                            <h1 class="panel-title">SOC Analytics Dashboard</h1>
+                            <p class="panel-subtitle">Aggregated threat intelligence telemetry from stored SQLite investigations.</p>
+                        </div>
+                        <div class="detail-actions">
+                            <span id="dashboard-refresh-status" class="refresh-status" aria-live="polite"></span>
+                            <button type="button" id="refresh-dashboard-btn" class="scan-btn filter-submit-btn">
+                                Refresh
+                            </button>
+                            <a href="{{ url_for('index') }}" class="secondary-btn">New IOC Scan</a>
+                        </div>
+                    </div>
+
+                    {% if db_error %}
+                    <div class="error-banner" role="alert">
+                        {{ db_error }}
+                    </div>
+                    {% endif %}
+
+                    <div id="dashboard-error-banner" class="error-banner hidden" role="alert"></div>
+
+                    <!-- A. Overview Cards -->
+                    <div class="overview-grid">
+                        <article class="metric-card metric-total">
+                            <span class="metric-label">Total Investigations</span>
+                            <span id="stat-total" class="metric-value">{{ analytics.overview.total }}</span>
+                        </article>
+                        <article class="metric-card metric-malicious">
+                            <span class="metric-label">Malicious</span>
+                            <span id="stat-malicious" class="metric-value">{{ analytics.overview.malicious }}</span>
+                        </article>
+                        <article class="metric-card metric-suspicious">
+                            <span class="metric-label">Suspicious</span>
+                            <span id="stat-suspicious" class="metric-value">{{ analytics.overview.suspicious }}</span>
+                        </article>
+                        <article class="metric-card metric-harmless">
+                            <span class="metric-label">Harmless</span>
+                            <span id="stat-harmless" class="metric-value">{{ analytics.overview.harmless }}</span>
+                        </article>
+                        <article class="metric-card metric-unknown">
+                            <span class="metric-label">Unknown</span>
+                            <span id="stat-unknown" class="metric-value">{{ analytics.overview.unknown }}</span>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- B & C. Charts Section -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">Threat Distribution &amp; Activity</h2>
+                        <p class="panel-subtitle">Severity breakdown, IOC category coverage, and daily investigation volume.</p>
+                    </div>
+
+                    <div id="charts-empty-state" class="empty-state {% if analytics.has_data %}hidden{% endif %}">
+                        <p class="empty-state-title">No investigation data available for charts.</p>
+                        <p class="empty-state-text">Scan an indicator on the ThreatLens console to populate severity, category, and activity charts.</p>
+                    </div>
+
+                    <div id="charts-fallback-notice" class="empty-state hidden">
+                        <p class="empty-state-title">Chart rendering unavailable.</p>
+                        <p class="empty-state-text">Chart.js could not be loaded (for example, while offline). Numeric telemetry and tables remain active below.</p>
+                    </div>
+
+                    <div id="charts-grid" class="charts-grid {% if not analytics.has_data %}hidden{% endif %}">
+                        <div class="chart-card">
+                            <h3 class="chart-title">Severity Distribution</h3>
+                            <div class="chart-canvas-wrap">
+                                <canvas id="severity-chart" aria-label="Severity distribution doughnut chart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="chart-card">
+                            <h3 class="chart-title">IOC Category Distribution</h3>
+                            <div class="chart-canvas-wrap">
+                                <canvas id="ioc-chart" aria-label="IOC category distribution bar chart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="chart-card chart-card-wide">
+                            <h3 class="chart-title">Investigation Activity (UTC Day)</h3>
+                            <div class="chart-canvas-wrap chart-canvas-wide">
+                                <canvas id="activity-chart" aria-label="Investigation activity over time chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- E. Provider Performance Section -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">Threat Intelligence Provider Performance</h2>
+                        <p class="panel-subtitle">Lookup outcomes across VirusTotal, AbuseIPDB, and AlienVault OTX (unsupported lookups are tracked separately and not counted as failures).</p>
+                    </div>
+
+                    <div id="provider-stats-empty" class="empty-state {% if analytics.has_data %}hidden{% endif %}">
+                        <p class="empty-state-title">No provider lookup statistics recorded yet.</p>
+                        <p class="empty-state-text">Provider performance metrics will appear after your first completed investigation.</p>
+                    </div>
+
+                    <div id="provider-stats-grid" class="provider-grid {% if not analytics.has_data %}hidden{% endif %}"></div>
+                </div>
+
+                <!-- D. Recent Investigations Table -->
+                <div class="panel">
+                    <div class="history-header">
+                        <div>
+                            <h2 class="panel-title">Recent Investigations</h2>
+                            <p class="panel-subtitle">Latest IOC scans recorded in SQLite.</p>
+                        </div>
+                        <a href="{{ url_for('history') }}" class="secondary-btn">View Full History</a>
+                    </div>
+
+                    <div id="recent-empty-state" class="empty-state {% if analytics.recent_investigations %}hidden{% endif %}">
+                        <p class="empty-state-title">No investigations recorded yet.</p>
+                        <p class="empty-state-text">Run an IOC scan to view recent investigations here.</p>
+                    </div>
+
+                    <div id="recent-table-wrapper" class="table-wrapper {% if not analytics.recent_investigations %}hidden{% endif %}">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Indicator</th>
+                                    <th>IOC Type</th>
+                                    <th>Risk Score</th>
+                                    <th>Severity</th>
+                                    <th>Verdict</th>
+                                    <th>Date (UTC)</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-investigations-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>{{ app_name }} &mdash; {{ app_subtitle }}</span>
+            <span class="footer-note">Phase 6 &bull; SOC Analytics &amp; Dashboard</span>
+        </div>
+    </footer>
+
+    <script id="dashboard-analytics-json" type="application/json">{{ analytics|tojson }}</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

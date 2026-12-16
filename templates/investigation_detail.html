@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        {% if investigation %}Investigation #{{ investigation.id }}{% else %}{{ error_title }}{% endif %} – {{ app_name }}
+    </title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="{{ url_for('index') }}" class="brand" aria-label="{{ app_name }} Home">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                        <circle cx="12" cy="11" r="3"/>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">{{ app_name }}</span>
+                    <span class="brand-tag">SOC Intelligence</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+                <a href="{{ url_for('index') }}" class="nav-link">Scanner</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('history') }}" class="nav-link active">History</a>
+                <span class="status-pill" title="Stored Snapshot Only">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    Stored Snapshot
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section class="detail-section">
+            <div class="container">
+                <div class="panel">
+                    <div class="history-header">
+                        <div>
+                            {% if investigation %}
+                            <h1 class="panel-title">Investigation #{{ investigation.id }}</h1>
+                            <p class="panel-subtitle">Stored snapshot recorded on {{ investigation.created_at }} (no live API calls performed).</p>
+                            {% else %}
+                            <h1 class="panel-title">{{ error_title }}</h1>
+                            <p class="panel-subtitle">Stored investigation record could not be displayed.</p>
+                            {% endif %}
+                        </div>
+                        <div class="detail-actions">
+                            {% if investigation %}
+                            <a href="{{ url_for('investigation_report', raw_id=investigation.id) }}" class="scan-btn pdf-download-btn">
+                                Download PDF Report
+                            </a>
+                            {% endif %}
+                            <a href="{{ url_for('history') }}" class="secondary-btn">Back to History</a>
+                            <a href="{{ url_for('index') }}" class="secondary-btn">New Scan</a>
+                        </div>
+                    </div>
+
+                    {% if investigation %}
+                    <!-- Stored Indicator Metadata -->
+                    <div class="result-panel result-valid">
+                        <div class="result-header">
+                            <div class="result-title-group">
+                                <h2 class="result-heading">Indicator Metadata</h2>
+                                <span class="result-badge valid">{{ investigation.validation_status }}</span>
+                            </div>
+                        </div>
+
+                        <div class="result-grid">
+                            <div class="result-item">
+                                <span class="result-label">IOC Type</span>
+                                <span class="result-value">{{ investigation.ioc_type }}</span>
+                            </div>
+                            <div class="result-item">
+                                <span class="result-label">Recorded Timestamp</span>
+                                <span class="result-value">{{ investigation.created_at }}</span>
+                            </div>
+                            <div class="result-item result-item-full">
+                                <span class="result-label">Indicator</span>
+                                <code class="result-code">{{ investigation.indicator }}</code>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stored Risk Assessment -->
+                    <div class="intel-section">
+                        <div class="risk-card severity-{{ investigation.severity|lower }}">
+                            <div class="risk-header">
+                                <div class="risk-title-group">
+                                    <h2 class="intel-heading">Stored Risk Assessment</h2>
+                                    <span class="severity-badge severity-{{ investigation.severity|lower }}">{{ investigation.severity }}</span>
+                                    <span class="verdict-badge verdict-{{ investigation.overall_verdict|lower }}">{{ investigation.overall_verdict }}</span>
+                                </div>
+                                <div class="risk-score-box">
+                                    <span class="risk-score-label">Risk Score</span>
+                                    <span class="risk-score-value">
+                                        {% if investigation.severity == 'Unknown' %}
+                                            -- / 100
+                                        {% else %}
+                                            {{ investigation.risk_score }} / 100
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="risk-meta-grid">
+                                <div class="risk-meta-item">
+                                    <span class="result-label">Confidence Level</span>
+                                    <span class="result-value">{{ investigation.confidence }}</span>
+                                </div>
+                                <div class="risk-meta-item">
+                                    <span class="result-label">Provider Agreement</span>
+                                    <span class="result-value">{{ investigation.provider_agreement }}</span>
+                                </div>
+                            </div>
+
+                            {% if investigation.explanation %}
+                            <div class="risk-explanation-box">
+                                <span class="result-label">Assessment Summary</span>
+                                <p class="overall-summary">{{ investigation.explanation }}</p>
+                            </div>
+                            {% endif %}
+
+                            <div class="risk-factors-box">
+                                <span class="result-label">Contributing Evidence Factors</span>
+                                {% if investigation.contributing_factors %}
+                                <ul class="risk-factors-list">
+                                    {% for factor in investigation.contributing_factors %}
+                                    <li class="risk-factor-item">{{ factor }}</li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <p class="overall-summary">No contributing factors recorded.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Stored Provider Results -->
+                        <div class="provider-grid">
+                            {% for provider in investigation.provider_results %}
+                            {% set p_verdict = (provider.verdict or 'unknown')|lower %}
+                            <article class="provider-card verdict-{{ p_verdict }}">
+                                <div class="provider-card-header">
+                                    <h3 class="provider-name">{{ provider.provider or 'Provider' }}</h3>
+                                    <span class="verdict-badge verdict-{{ p_verdict }}">{{ p_verdict }}</span>
+                                </div>
+
+                                {% if provider.status and provider.status != 'ok' %}
+                                <span class="provider-status-tag">{{ provider.status|replace('_', ' ') }}</span>
+                                {% endif %}
+
+                                <p class="provider-summary">{{ provider.summary or 'No summary recorded.' }}</p>
+
+                                {% if provider.details %}
+                                <ul class="provider-details-list">
+                                    {% for detail in provider.details %}
+                                    <li class="provider-detail-row">
+                                        <span class="provider-detail-label">{{ detail.label }}</span>
+                                        <span class="provider-detail-value">{{ detail.value }}</span>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% endif %}
+                            </article>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="error-banner" role="alert">
+                        {{ error_message }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>{{ app_name }} &mdash; {{ app_subtitle }}</span>
+            <span class="footer-note">Phase 7 &bull; PDF Investigation Reporting</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ app_name }} – {{ app_subtitle }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="#top" class="brand" aria-label="{{ app_name }} Home">
+                <span class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                        <circle cx="12" cy="11" r="3"/>
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <span class="brand-name">{{ app_name }}</span>
+                    <span class="brand-tag">SOC Intelligence</span>
+                </span>
+            </a>
+
+            <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+                <a href="{{ url_for('index') }}" class="nav-link active">Scanner</a>
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('history') }}" class="nav-link">History</a>
+                <span class="status-pill" title="Threat Intelligence Providers Integrated">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    Enrichment Active
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <main id="top" class="main-content">
+        <!-- Welcome Section -->
+        <section id="welcome" class="welcome-section">
+            <div class="container">
+                <div class="welcome-card">
+                    <div class="welcome-badge">Threat Intelligence Enrichment Platform</div>
+                    <h1 class="welcome-title">Centralized IOC Triage for Security Operations</h1>
+                    <p class="welcome-description">
+                        Welcome to <strong>{{ app_name }}</strong>. Designed for SOC analysts and incident responders,
+                        this workspace validates Indicators of Compromise (IOCs) and enriches them across
+                        <strong>VirusTotal</strong>, <strong>AbuseIPDB</strong>, and <strong>AlienVault OTX</strong>.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- IOC Search & Enrichment Area -->
+        <section id="ioc-lookup" class="search-section" aria-labelledby="ioc-search-heading">
+            <div class="container">
+                <div class="panel search-panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2 id="ioc-search-heading" class="panel-title">IOC Investigation Console</h2>
+                            <p class="panel-subtitle">Enter an indicator to validate its format and query threat intelligence providers.</p>
+                        </div>
+                    </div>
+
+                    <!-- IOC Type Selector -->
+                    <div class="ioc-type-group" role="tablist" aria-label="IOC Type">
+                        {% for ioc in ioc_types %}
+                        <button
+                            type="button"
+                            class="ioc-type-btn {% if loop.first %}active{% endif %}"
+                            role="tab"
+                            aria-selected="{% if loop.first %}true{% else %}false{% endif %}"
+                            data-ioc-type="{{ ioc.id }}"
+                            data-ioc-label="{{ ioc.label }}"
+                            data-placeholder="{{ ioc.placeholder }}"
+                        >
+                            {{ ioc.label }}
+                        </button>
+                        {% endfor %}
+                    </div>
+
+                    <!-- IOC Search Form -->
+                    <form id="ioc-search-form" class="search-form" method="post" action="/scan" novalidate>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" id="selected-ioc-type" name="ioc_type" value="{{ ioc_types[0].id }}">
+                        <label for="ioc-input" class="sr-only">Indicator of Compromise Value</label>
+                        <div class="input-row">
+                            <div class="input-wrapper">
+                                <span class="input-prefix" id="active-type-badge">{{ ioc_types[0].label }}</span>
+                                <input
+                                    type="text"
+                                    id="ioc-input"
+                                    name="ioc_value"
+                                    class="ioc-input"
+                                    maxlength="2048"
+                                    placeholder="{{ ioc_types[0].placeholder }}"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                >
+                            </div>
+                            <button type="submit" id="scan-ioc-btn" class="scan-btn">
+                                Scan IOC
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Validation Result Section -->
+                    <div id="validation-result" class="result-panel hidden" role="region" aria-live="polite" aria-labelledby="result-heading">
+                        <div class="result-header">
+                            <div class="result-title-group">
+                                <h3 id="result-heading" class="result-heading">IOC Validation Result</h3>
+                                <span id="result-status-badge" class="result-badge"></span>
+                            </div>
+                        </div>
+
+                        <div class="result-grid">
+                            <div class="result-item">
+                                <span class="result-label">Detected IOC Type</span>
+                                <span id="result-detected-type" class="result-value"></span>
+                            </div>
+                            <div class="result-item">
+                                <span class="result-label">Validation Status</span>
+                                <span id="result-validity-text" class="result-value"></span>
+                            </div>
+                            <div class="result-item result-item-full">
+                                <span class="result-label">Submitted Indicator</span>
+                                <code id="result-input-value" class="result-code"></code>
+                            </div>
+                        </div>
+
+                        <div class="result-message-box">
+                            <span class="result-label">Validation Details</span>
+                            <p id="result-message" class="result-message"></p>
+                            <div id="saved-investigation-row" class="saved-investigation-row hidden">
+                                <span id="saved-investigation-text" class="saved-investigation-text"></span>
+                                <a id="saved-investigation-link" class="saved-investigation-link hidden" href="#"></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Threat Intelligence & Risk Assessment Section -->
+                    <div id="intelligence-results" class="intel-section hidden" role="region" aria-live="polite" aria-labelledby="intel-heading">
+                        <div id="risk-assessment-card" class="risk-card">
+                            <div class="risk-header">
+                                <div class="risk-title-group">
+                                    <h3 id="intel-heading" class="intel-heading">Evidence-Based Risk Assessment</h3>
+                                    <span id="risk-severity-badge" class="severity-badge"></span>
+                                    <span id="overall-verdict-badge" class="verdict-badge"></span>
+                                </div>
+                                <div class="risk-score-box">
+                                    <span class="risk-score-label">Risk Score</span>
+                                    <span id="risk-score-value" class="risk-score-value">0 / 100</span>
+                                </div>
+                            </div>
+
+                            <div class="risk-meta-grid">
+                                <div class="risk-meta-item">
+                                    <span class="result-label">Confidence Level</span>
+                                    <span id="risk-confidence-value" class="result-value"></span>
+                                </div>
+                                <div class="risk-meta-item">
+                                    <span class="result-label">Provider Agreement</span>
+                                    <span id="risk-agreement-value" class="result-value"></span>
+                                </div>
+                            </div>
+
+                            <div class="risk-explanation-box">
+                                <span class="result-label">Assessment Summary</span>
+                                <p id="overall-summary" class="overall-summary"></p>
+                            </div>
+
+                            <div class="risk-factors-box">
+                                <span class="result-label">Contributing Evidence Factors</span>
+                                <ul id="risk-factors-list" class="risk-factors-list"></ul>
+                            </div>
+                        </div>
+
+                        <div id="provider-cards" class="provider-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Supported IOC Overview Cards -->
+        <section id="supported-iocs" class="indicators-section" aria-labelledby="indicators-heading">
+            <div class="container">
+                <div class="section-header">
+                    <h2 id="indicators-heading" class="section-title">Supported Indicator Categories</h2>
+                    <p class="section-subtitle">Core artifact types validated and enriched by ThreatLens.</p>
+                </div>
+
+                <div class="card-grid">
+                    <article class="info-card">
+                        <div class="card-tag">Network</div>
+                        <h3 class="card-title">IPv4 Address</h3>
+                        <p class="card-text">Validates IPv4 syntax and enriches reputation across VirusTotal, AbuseIPDB, and AlienVault OTX.</p>
+                    </article>
+
+                    <article class="info-card">
+                        <div class="card-tag">DNS</div>
+                        <h3 class="card-title">Domain</h3>
+                        <p class="card-text">Validates domain structure and retrieves multi-engine and pulse intelligence from VirusTotal and OTX.</p>
+                    </article>
+
+                    <article class="info-card">
+                        <div class="card-tag">Web</div>
+                        <h3 class="card-title">URL</h3>
+                        <p class="card-text">Performs read-only URL lookups on VirusTotal and AlienVault OTX without visiting target links.</p>
+                    </article>
+
+                    <article class="info-card">
+                        <div class="card-tag">Endpoint</div>
+                        <h3 class="card-title">File Hash</h3>
+                        <p class="card-text">Classifies MD5, SHA-1, and SHA-256 digests and queries VirusTotal and OTX file intelligence.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <span>{{ app_name }} &mdash; {{ app_subtitle }}</span>
+            <span class="footer-note">Phase 6 &bull; SOC Analytics &amp; Dashboard</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
